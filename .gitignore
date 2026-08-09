@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+build/
+dist/
+release/
+*.spec.bak
+*.cam
+*.backup-*
+*.restorer-audit-*.json
