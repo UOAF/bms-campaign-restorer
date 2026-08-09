@@ -6,6 +6,33 @@ campaign posture to `Consolidating`.
 
 The current release targets **Falcon BMS 4.38 campaign versions 109 and 110**.
 
+## Why this exists
+
+Long-running multiplayer campaigns sometimes need limited maintenance between
+events. Human squadrons may need their aircraft, pilot roster, and weapon stocks
+restored after a large session. Enemy squadrons and SAM batteries can also run
+out of stores or supply and then fail to recover reliably, removing much of the
+intended opposition from later missions.
+
+Historically, campaign organizers performed those repairs in Mission
+Commander. The problem is that saving a campaign there can reset ground-force
+posture to `Consolidating`. Battalions then remain idle until the campaign AI is
+allowed enough time to select a new posture and issue orders. In a multiplayer
+group that flies and maintains the save more frequently than that delay, every
+maintenance save can restart the wait. A ground war that advances normally in
+accelerated testing can therefore appear permanently stalled during actual
+weekly events.
+
+That has a direct gameplay cost: players have fewer moving ground targets to
+support or interdict, and mission planning drifts toward OCA and static deep
+strikes because the front line is no longer developing.
+
+BMS Campaign Restorer exists to perform only the recurring resource repairs.
+It edits the selected aircraft, pilot, stores, or SAM-supply bytes while
+preserving campaign posture, orders, objectives, movement state, initiative,
+team data, and the campaign clock. It is intentionally not a general-purpose
+campaign editor.
+
 ## Download
 
 Download `BMS-Campaign-Restorer.exe` from the repository's
