@@ -458,20 +458,30 @@ def parse_units(data: bytes, record_count: int, catalog: TheaterCatalog) -> list
     return units
 
 
-def enemy_teams(tea: bytes, version: int, human_owners: set[int]) -> set[int]:
-    """Return teams marked hostile/at-war by any human-controlled team."""
+@dataclass(frozen=True)
+class TeamInfo:
+    who: int
+    coalition: int
+    members: tuple[int, ...]
+    stances: tuple[int, ...]
+
+
+def parse_teams(tea: bytes, version: int) -> tuple[TeamInfo, ...]:
+    """Parse the team relationships needed for coalition-side selection."""
     if version < 63:
-        raise BinaryFormatError("Enemy restoration currently requires a BMS 4.38 campaign save.")
+        raise BinaryFormatError("Side selection requires a BMS 4.38 campaign save.")
     cursor = Cursor(tea)
     team_count = cursor.i16()
     if not 0 <= team_count <= 8:
         raise BinaryFormatError(f"Invalid team count {team_count}.")
-    rows: list[tuple[int, tuple[int, ...]]] = []
+    rows: list[TeamInfo] = []
     for _ in range(team_count):
         team_start = cursor.pos
         cursor.skip(8 + 2)
         who = cursor.u8()
-        cursor.skip(1 + 2 + 8)
+        coalition = cursor.u8()
+        cursor.skip(2)
+        members = tuple(cursor.u8() for _ in range(8))
         stances = tuple(cursor.i16() for _ in range(8))
         cursor.pos = team_start + 748
 
@@ -483,11 +493,61 @@ def enemy_teams(tea: bytes, version: int, human_owners: set[int]) -> set[int]:
             raise BinaryFormatError("Negative mission-request count in .tea entry.")
         cursor.skip(requests * 76)
         cursor.skip(15 + 15)
-        rows.append((who, stances))
+        rows.append(TeamInfo(who, coalition, members, stances))
     if cursor.pos != len(tea):
         raise BinaryFormatError(f"Team walk ended at {cursor.pos}; .tea contains {len(tea)} bytes.")
+    return tuple(rows)
+
+
+def campaign_side_teams(teams: tuple[TeamInfo, ...]) -> dict[str, set[int]]:
+    """Resolve BLUFOR and REDFOR team IDs from the campaign's relationships.
+
+    Falcon's team slot 2 is the BLUFOR reference team. Its allied/friendly
+    coalition members form BLUFOR; teams it marks hostile/at-war form REDFOR.
+    This correctly follows coalition membership when several countries share a
+    side and also handles sparse saves where only one REDFOR country is active.
+    """
+    by_who = {team.who: team for team in teams}
+    reference = by_who.get(2)
+    if reference is None:
+        raise BinaryFormatError("Campaign has no BLUFOR reference team (team 2).")
+    blufor = {
+        team.who
+        for team in teams
+        if team.who != 0
+        and (
+            team.coalition == reference.coalition
+            or (
+                team.who < len(reference.stances)
+                and reference.stances[team.who] in {1, 2}
+            )
+        )
+    }
+    redfor = {
+        team.who
+        for team in teams
+        if team.who != 0
+        and any(
+            team.who < len(by_who[blue].stances)
+            and by_who[blue].stances[team.who] in {4, 5}
+            for blue in blufor
+            if blue in by_who
+        )
+    }
+    if not blufor:
+        raise BinaryFormatError("No BLUFOR teams could be resolved from the campaign.")
+    return {"blufor": blufor, "redfor": redfor}
+
+
+def opposing_teams(teams: tuple[TeamInfo, ...], selected_teams: set[int]) -> set[int]:
+    """Return teams marked hostile/at-war by any selected reference team."""
+    by_who = {team.who: team for team in teams}
     enemies: set[int] = set()
-    for who, stances in rows:
-        if who in human_owners:
-            enemies.update(index for index, stance in enumerate(stances) if stance in {4, 5})
+    for who in selected_teams:
+        team = by_who.get(who)
+        if team is not None:
+            enemies.update(
+                index for index, stance in enumerate(team.stances)
+                if index != 0 and stance in {4, 5}
+            )
     return enemies

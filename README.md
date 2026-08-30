@@ -40,13 +40,17 @@ Download `BMS-Campaign-Restorer.exe` from the repository's
 
 ## What it can restore
 
-- **Human squadrons: aircraft, pilots, and stores** — enabled by default.
+- **Human squadrons: aircraft, pilots, and stores** — enabled by default for
+  BLUFOR only.
 - **Enemy squadron stores only** — does not revive enemy aircraft or pilots.
 - **Enemy SAM supply only** — sets hostile `Air Defense` and `SHORAD` battalion
   supply to 100.
 
-Enemy teams are derived from the player coalition's hostile/at-war team stances
-inside the campaign save; they are not hard-coded to a country.
+The reference/human side is configurable as BLUFOR, REDFOR, or both. Human
+restoration is limited to human-flagged squadrons on the selected side. Enemy
+options target teams marked hostile/at-war with the selected side. Coalition
+membership and opposition are read from the campaign save rather than inferred
+from aircraft types or country names.
 
 ## GUI usage
 
@@ -55,7 +59,8 @@ inside the campaign save; they are not hard-coded to a country.
 3. Browse to, or paste the path of, one or more `.cam` files.
 4. Confirm the theater `Data` folder. For stock KTO it is normally
    `C:\Falcon BMS 4.38\Data`.
-5. Select the restoration options and click **Apply selected restorations**.
+5. Select BLUFOR, REDFOR, or both. BLUFOR is the default.
+6. Select the restoration options and click **Apply selected restorations**.
 
 You can also drag one or more `.cam` files onto the EXE icon in Windows. This
 opens the GUI with those campaign files already listed.
@@ -68,11 +73,27 @@ Human-squadron restoration is the default:
 BMS-Campaign-Restorer.exe --cli --theater "C:\Falcon BMS 4.38\Data" "C:\path\save.cam"
 ```
 
+The default command restores only human-controlled BLUFOR squadrons. To restore
+human-controlled REDFOR squadrons instead:
+
+```powershell
+BMS-Campaign-Restorer.exe --cli --side redfor --theater "C:\Falcon BMS 4.38\Data" "C:\path\save.cam"
+```
+
+To restore human-controlled squadrons on both sides:
+
+```powershell
+BMS-Campaign-Restorer.exe --cli --side both --theater "C:\Falcon BMS 4.38\Data" "C:\path\save.cam"
+```
+
 Enable all three repairs:
 
 ```powershell
 BMS-Campaign-Restorer.exe --cli --enemy-air --enemy-sam --theater "C:\Falcon BMS 4.38\Data" "C:\path\save.cam"
 ```
+
+In that example, the enemy options restore REDFOR resources because BLUFOR is
+the default reference side. With `--side redfor`, those options target BLUFOR.
 
 Restore enemy stores only:
 
@@ -123,6 +144,12 @@ python -m venv .venv
 Runtime source code has no third-party Python dependencies. It contains a
 purpose-built parser for the small subset of BMS 4.38 campaign structures this
 utility needs; it does not include or depend on `pyopencam`.
+
+Run the unit tests with:
+
+```powershell
+python -m unittest discover -s tests -v
+```
 
 ## License
 

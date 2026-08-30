@@ -27,12 +27,14 @@ class RestorerApp(tk.Tk):
     def __init__(self, initial_paths: list[str]) -> None:
         super().__init__()
         self.title(APP_TITLE)
-        self.geometry("760x590")
-        self.minsize(680, 520)
+        self.geometry("840x760")
+        self.minsize(804, 723)
 
         self.human_var = tk.BooleanVar(value=True)
         self.enemy_air_var = tk.BooleanVar(value=False)
         self.enemy_sam_var = tk.BooleanVar(value=False)
+        self.blufor_var = tk.BooleanVar(value=True)
+        self.redfor_var = tk.BooleanVar(value=False)
         self.theater_var = tk.StringVar(value=self._default_kto_folder())
         self.path_var = tk.StringVar()
 
@@ -104,6 +106,27 @@ class RestorerApp(tk.Tk):
             variable=self.enemy_sam_var,
         ).pack(anchor="w", pady=(5, 0))
 
+        sides = ttk.LabelFrame(root, text="Reference / human-controlled sides", padding=10)
+        sides.pack(fill="x", pady=(10, 0))
+        ttk.Checkbutton(
+            sides,
+            text="BLUFOR (default)",
+            variable=self.blufor_var,
+        ).pack(side="left")
+        ttk.Checkbutton(
+            sides,
+            text="REDFOR",
+            variable=self.redfor_var,
+        ).pack(side="left", padx=(20, 0))
+        ttk.Label(
+            sides,
+            text=(
+                "Human restoration is limited to selected sides. Enemy options target "
+                "teams hostile to the selected sides."
+            ),
+            wraplength=690,
+        ).pack(anchor="w", pady=(28, 0))
+
         ttk.Label(
             root,
             text=(
@@ -156,13 +179,23 @@ class RestorerApp(tk.Tk):
         if not paths:
             messagebox.showerror(APP_TITLE, "Add at least one .cam file.")
             return
+        human_sides = tuple(
+            side for side, selected in (
+                ("blufor", self.blufor_var.get()),
+                ("redfor", self.redfor_var.get()),
+            ) if selected
+        )
         options = RestoreOptions(
             human_squadrons=self.human_var.get(),
             enemy_squadron_stores=self.enemy_air_var.get(),
             enemy_sam_supply=self.enemy_sam_var.get(),
+            human_sides=human_sides,
         )
         if not any((options.human_squadrons, options.enemy_squadron_stores, options.enemy_sam_supply)):
             messagebox.showerror(APP_TITLE, "Select at least one restoration option.")
+            return
+        if not human_sides:
+            messagebox.showerror(APP_TITLE, "Select BLUFOR, REDFOR, or both.")
             return
 
         fallback = Path(self.theater_var.get().strip().strip('"')) if self.theater_var.get().strip() else None
@@ -197,6 +230,7 @@ class RestorerApp(tk.Tk):
                 f"Human squadrons targeted: {human}\n"
                 f"Enemy squadrons targeted: {enemy_air}\n"
                 f"Enemy SAM battalions targeted: {sams}\n\n"
+                f"Selected side(s): {', '.join(side.upper() for side in human_sides)}\n\n"
                 "Timestamped CAM backups and JSON audit reports were created beside each save.\n\n"
                 "BMS may show cached strength on the load list until the campaign is loaded and saved natively."
             ),
@@ -242,16 +276,29 @@ def _run_cli(arguments: list[str]) -> int:
         help="Set hostile Air Defense/SHORAD battalion supply to 100.",
     )
     parser.add_argument(
+        "--side",
+        choices=("blufor", "redfor", "both"),
+        default="blufor",
+        help=(
+            "Reference/human side: human restoration is limited to this side and "
+            "enemy options target its opponents (default: blufor)."
+        ),
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         help="Print complete machine-readable JSON results instead of summaries.",
     )
     parser.add_argument("campaigns", nargs="+", type=Path, help="One or more .cam files.")
     args = parser.parse_args(arguments)
+    human_sides = (
+        ("blufor", "redfor") if args.side == "both" else (args.side,)
+    )
     options = RestoreOptions(
         human_squadrons=args.human,
         enemy_squadron_stores=args.enemy_air,
         enemy_sam_supply=args.enemy_sam,
+        human_sides=human_sides,
     )
     reports = []
     failures = 0
@@ -270,6 +317,7 @@ def _run_cli(arguments: list[str]) -> int:
                 print(f"OK: {report['campaign']}")
                 print(f"  Backup: {report['backup']}")
                 print(f"  Audit:  {report['audit']}")
+                print(f"  Selected side(s): {', '.join(report['selected_sides'])}")
                 print(
                     "  Targeted/modified: "
                     f"human {counts['human_squadrons']}/{modified['human_squadrons']}, "

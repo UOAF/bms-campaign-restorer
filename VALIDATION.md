@@ -1,35 +1,55 @@
 # Release validation
 
-The v0.1.0 Windows executable was tested on copies of every `7xx.cam` save in
-the local stock-KTO Falcon BMS 4.38 `Data\Campaign` folder on 2026-08-09.
-No installed campaign file was modified; their SHA-256 hashes were checked
-before and after the test.
+The v0.2.0 Windows executable was tested on copies of every `7xx.cam` save in
+the local stock-KTO Falcon BMS 4.38 `Data\Campaign` folder on 2026-08-30. No
+installed campaign file was modified; SHA-256 hashes were checked before and
+after the regression run. The live `743post.cam`, which contained subsequent
+manual edits, was treated as read-only and separately hash-checked.
 
-## Default human-squadron restoration
+## Default BLUFOR human-squadron restoration
 
-| Save | Campaign version | Human squadrons targeted | Records modified | Result |
-|---|---:|---:|---:|---|
-| 714post | 109 | 15 | 15 | Pass |
-| 715post | 109 | 15 | 15 | Pass |
-| 715pre | 109 | 15 | 15 | Pass |
-| 717post | 109 | 13 | 13 | Pass |
-| 718pre | 109 | 11 | 11 | Pass |
-| 736post | 110 | 47 | 44 | Pass |
-| 739post | 109 | 4 | 3 | Pass |
-| 739pre | 109 | 4 | 3 | Pass |
-| 740post | 109 | 4 | 0 (already restored) | Pass |
-| 740pre | 109 | 4 | 4 | Pass |
+| Save | BLUFOR teams | Human squadrons targeted | Records modified | Result |
+|---|---|---:|---:|---|
+| 714post | 1, 2, 3 | 7 | 7 | Pass |
+| 715post | 1, 2, 3 | 7 | 7 | Pass |
+| 715pre | 1, 2, 3 | 7 | 7 | Pass |
+| 717post | 1, 2, 3 | 10 | 10 | Pass |
+| 718pre | 1, 2, 3 | 8 | 8 | Pass |
+| 736post | 1, 2, 3 | 21 | 19 | Pass |
+| 739post | 1, 2 | 4 | 3 | Pass |
+| 739pre | 1, 2 | 4 | 3 | Pass |
+| 740post | 1, 2 | 4 | 2 | Pass |
+| 740pre | 1, 2 | 4 | 4 | Pass |
+| 741pre | 1, 2 | 4 | 3 | Pass |
+| 743post | 1, 2 | 10 | 8 | Pass |
 
-## All restoration options
+## Side-selection regression
+
+Using an untouched pre-maintenance copy of `743post`:
+
+| Selection | Selected teams | Human squadrons | Opposing teams | Result |
+|---|---|---:|---|---|
+| BLUFOR | 1, 2 | 10 | 4 | Pass |
+| REDFOR | 4 | 10 | 1, 2 | Pass |
+| Both | 1, 2, 4 | 20 | 1, 2, 4 | Pass |
 
 The packaged executable was also tested with human restoration, enemy-air
-stores, and enemy-SAM supply enabled together on `714post`, `736post`, and
-`740pre`. All three passed the tool's structural and byte-preservation checks.
+stores, and enemy-SAM supply enabled together for each side selection. Enemy
+resources followed the selected side's hostile/at-war relationships.
+
+## Safety checks
 
 For every successful edit, the verifier reparsed the rebuilt campaign and
-confirmed that all non-target unit records and every non-UNI embedded campaign
-entry remained byte-identical.
+confirmed that:
 
-Tested executable SHA-256:
+- every non-target unit record remained byte-identical;
+- every non-UNI embedded campaign entry remained byte-identical;
+- the campaign posture sections were not touched;
+- all source saves in the BMS installation retained their original SHA-256.
 
-`CDB1B67D2AE1BA971452AFDD3DFB73AE736B9B7791D57420361D56A8A887AC5B`
+Three automated coalition-selection tests also passed with Python's standard
+`unittest` runner.
+
+Tested v0.2.0 executable SHA-256:
+
+`8491CDAFA0ED00C904F63794DCDEC00539F5EF0DBF50825618C7D9A094426A5E`

@@ -15,8 +15,10 @@ from bms_campaign_binary import (
     BinaryFormatError,
     CamFile,
     TheaterCatalog,
-    enemy_teams,
+    campaign_side_teams,
+    opposing_teams,
     parse_units,
+    parse_teams,
 )
 
 
@@ -30,6 +32,7 @@ class RestoreOptions:
     human_squadrons: bool = True
     enemy_squadron_stores: bool = False
     enemy_sam_supply: bool = False
+    human_sides: tuple[str, ...] = ("blufor",)
 
 
 class CampaignRestoreError(RuntimeError):
@@ -91,8 +94,20 @@ def restore_campaign(
         raise CampaignRestoreError(f"Not a campaign CAM file: {cam_path}")
     if not is_theater_data_folder(theater_folder):
         raise CampaignRestoreError(f"Not a Falcon BMS theater Data folder: {theater_folder}")
-    if not any(asdict(options).values()):
+    if not any((
+        options.human_squadrons,
+        options.enemy_squadron_stores,
+        options.enemy_sam_supply,
+    )):
         raise CampaignRestoreError("Select at least one restoration option.")
+    selected_sides = tuple(dict.fromkeys(side.lower() for side in options.human_sides))
+    invalid_sides = set(selected_sides) - {"blufor", "redfor"}
+    if invalid_sides:
+        raise CampaignRestoreError(
+            f"Unknown side selection: {', '.join(sorted(invalid_sides))}."
+        )
+    if not selected_sides:
+        raise CampaignRestoreError("Select at least one reference/human side.")
 
     try:
         source_blob = cam_path.read_bytes()
@@ -108,31 +123,37 @@ def restore_campaign(
         assert uni_entry.decoded is not None and uni_entry.record_count is not None
         original_uni = uni_entry.decoded
         units = parse_units(original_uni, uni_entry.record_count, catalog)
+        teams = parse_teams(container.one(".tea").raw, version)
+        side_teams = campaign_side_teams(teams)
     except (OSError, BinaryFormatError, struct.error) as exc:
         raise CampaignRestoreError(str(exc)) from exc
 
-    human_squadrons = [unit for unit in units if unit.kind == "squadron" and unit.human]
+    selected_team_ids = set().union(*(side_teams[side] for side in selected_sides))
+    if not selected_team_ids:
+        raise CampaignRestoreError(
+            f"The selected side(s) resolve to no campaign teams: {', '.join(selected_sides)}."
+        )
+    all_human_squadrons = [
+        unit for unit in units if unit.kind == "squadron" and unit.human
+    ]
+    human_squadrons = [
+        unit for unit in all_human_squadrons if unit.owner in selected_team_ids
+    ]
+    all_human_owners = {unit.owner for unit in all_human_squadrons}
     human_owners = {unit.owner for unit in human_squadrons}
     needs_enemy = options.enemy_squadron_stores or options.enemy_sam_supply
-    if needs_enemy and not human_owners:
-        raise CampaignRestoreError(
-            "Enemy restoration requires a human-controlled squadron to identify the coalition."
-        )
-    try:
-        hostile_owners = (
-            enemy_teams(container.one(".tea").raw, version, human_owners)
-            if needs_enemy else set()
-        )
-    except BinaryFormatError as exc:
-        raise CampaignRestoreError(str(exc)) from exc
+    hostile_owners = opposing_teams(teams, selected_team_ids) if needs_enemy else set()
     if needs_enemy and not hostile_owners:
-        raise CampaignRestoreError("No hostile/at-war teams were found for the player coalition.")
+        raise CampaignRestoreError("No hostile/at-war teams were found for the selected side(s).")
 
     modified_uni = bytearray(original_uni)
     targeted: set[int] = set()
     changes: list[dict[str, object]] = []
     for unit in units:
-        if unit.kind == "squadron" and options.human_squadrons and unit.human:
+        if (
+            unit.kind == "squadron" and options.human_squadrons and unit.human
+            and unit.owner in selected_team_ids
+        ):
             if unit.stores_offset is None or unit.stores_index is None:
                 raise CampaignRestoreError(f"Squadron {unit.campaign_id} has no stores metadata.")
             template = catalog.stores.get(unit.stores_index)
@@ -245,6 +266,10 @@ def restore_campaign(
         "backup": str(backup_path) if backup else None,
         "source_sha256": _sha256(source_blob), "output_sha256": _sha256(rebuilt),
         "container_version": version, "options": asdict(options),
+        "selected_sides": list(selected_sides),
+        "side_teams": {side: sorted(team_ids) for side, team_ids in side_teams.items()},
+        "selected_team_ids": sorted(selected_team_ids),
+        "all_human_owners": sorted(all_human_owners),
         "human_owners": sorted(human_owners), "enemy_owners": sorted(hostile_owners),
         "counts": {
             "human_squadrons": count("human_squadron"),
