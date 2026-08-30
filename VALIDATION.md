@@ -1,6 +1,6 @@
 # Release validation
 
-The v0.2.0 Windows executable was tested on copies of every `7xx.cam` save in
+The v0.2.1 Windows executable was tested on copies of every `7xx.cam` save in
 the local stock-KTO Falcon BMS 4.38 `Data\Campaign` folder on 2026-08-30. No
 installed campaign file was modified; SHA-256 hashes were checked before and
 after the regression run. The live `743post.cam`, which contained subsequent
@@ -33,6 +33,13 @@ Using an untouched pre-maintenance copy of `743post`:
 | REDFOR | 4 | 10 | 1, 2 | Pass |
 | Both | 1, 2, 4 | 20 | 1, 2, 4 | Pass |
 
+The individual-team selector was then tested against a read-only source copy of
+`743post`. The GUI loaded the campaign-defined names for Teams 1–7 and
+preselected only BLUFOR Teams 1 and 2.
+Source and packaged-executable runs passed with exact selections of Team 4 and
+Teams 1+4. Audit reports recorded the exact selected team IDs and derived enemy
+teams. The installed source save's SHA-256 remained unchanged.
+
 The packaged executable was also tested with human restoration, enemy-air
 stores, and enemy-SAM supply enabled together for each side selection. Enemy
 resources followed the selected side's hostile/at-war relationships.
@@ -50,6 +57,6 @@ confirmed that:
 Three automated coalition-selection tests also passed with Python's standard
 `unittest` runner.
 
-Tested v0.2.0 executable SHA-256:
+Tested v0.2.1 executable SHA-256:
 
-`8491CDAFA0ED00C904F63794DCDEC00539F5EF0DBF50825618C7D9A094426A5E`
+`9DF1EB2A086BF16AFB7CD60E7B5BD4477DABB2A97705C84F7900E9B37DFECC3E`

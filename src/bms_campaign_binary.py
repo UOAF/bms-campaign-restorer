@@ -499,6 +499,32 @@ def parse_teams(tea: bytes, version: int) -> tuple[TeamInfo, ...]:
     return tuple(rows)
 
 
+def parse_team_names(cmp_raw: bytes, version: int) -> tuple[str, ...]:
+    """Read the eight campaign team display names from the compressed .cmp entry."""
+    if version < 52 or len(cmp_raw) < 8:
+        raise BinaryFormatError("Campaign team names are unavailable in this save.")
+    compressed_size = _u32(cmp_raw, 0)
+    uncompressed_size = _u32(cmp_raw, 4)
+    packed_end = compressed_size + 4
+    if packed_end > len(cmp_raw) or compressed_size < 4 or any(cmp_raw[packed_end:]):
+        raise BinaryFormatError("Embedded .cmp entry has an invalid compressed size.")
+    decoded = lzss_expand(cmp_raw[8 : 8 + compressed_size - 4], uncompressed_size)
+
+    # BMS campaign versions 109/110 place the fixed eight TeamBasicInfo rows
+    # after 128 bytes of campaign and Tactical Engagement header fields. Each
+    # row contains flag/color bytes, a 20-byte name, and a 200-byte motto.
+    cursor = Cursor(decoded)
+    cursor.skip(128)
+    names: list[str] = []
+    for _ in range(8):
+        cursor.skip(2)
+        name_start = cursor.take(20)
+        raw_name = decoded[name_start : name_start + 20].split(b"\0", 1)[0]
+        names.append(raw_name.decode("cp1252", errors="replace").strip())
+        cursor.skip(200)
+    return tuple(names)
+
+
 def campaign_side_teams(teams: tuple[TeamInfo, ...]) -> dict[str, set[int]]:
     """Resolve BLUFOR and REDFOR team IDs from the campaign's relationships.
 

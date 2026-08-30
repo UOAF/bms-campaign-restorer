@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.1
+
+- Replace the GUI's fixed BLUFOR/REDFOR choices with one checkbox per campaign
+  team.
+- Preselect all teams identified as BLUFOR while allowing any exact combination.
+- Display each team's campaign-defined name, numeric ID, and affiliation.
+- Add `--teams` for exact comma-separated team selection on the command line.
+- Retain `--side blufor|redfor|both` as optional coalition shortcuts.
+
 ## v0.2.0
 
 - Limit default human-squadron restoration to BLUFOR.

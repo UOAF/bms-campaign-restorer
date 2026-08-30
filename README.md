@@ -46,11 +46,13 @@ Download `BMS-Campaign-Restorer.exe` from the repository's
 - **Enemy SAM supply only** — sets hostile `Air Defense` and `SHORAD` battalion
   supply to 100.
 
-The reference/human side is configurable as BLUFOR, REDFOR, or both. Human
-restoration is limited to human-flagged squadrons on the selected side. Enemy
-options target teams marked hostile/at-war with the selected side. Coalition
-membership and opposition are read from the campaign save rather than inferred
-from aircraft types or country names.
+The GUI reads the campaign's individual team IDs and display names and gives
+each one its own checkbox, such as `Team 1: U.S. — BLUFOR`. Teams belonging to
+BLUFOR are checked by default, but the user can freely include or exclude any
+listed team. Human restoration is limited to human-flagged squadrons owned by
+those exact teams. Enemy options target teams marked hostile/at-war with the
+exact selection. Names, coalition membership, and opposition are read from the
+campaign save rather than inferred from aircraft types or hard-coded countries.
 
 ## GUI usage
 
@@ -59,7 +61,8 @@ from aircraft types or country names.
 3. Browse to, or paste the path of, one or more `.cam` files.
 4. Confirm the theater `Data` folder. For stock KTO it is normally
    `C:\Falcon BMS 4.38\Data`.
-5. Select BLUFOR, REDFOR, or both. BLUFOR is the default.
+5. Select the individual campaign teams to restore. The campaign's BLUFOR teams
+   are checked by default; every team can be checked or unchecked independently.
 6. Select the restoration options and click **Apply selected restorations**.
 
 You can also drag one or more `.cam` files onto the EXE icon in Windows. This
@@ -85,6 +88,16 @@ To restore human-controlled squadrons on both sides:
 ```powershell
 BMS-Campaign-Restorer.exe --cli --side both --theater "C:\Falcon BMS 4.38\Data" "C:\path\save.cam"
 ```
+
+To select exact campaign teams instead of using a coalition shortcut:
+
+```powershell
+BMS-Campaign-Restorer.exe --cli --teams 1,2,4 --theater "C:\Falcon BMS 4.38\Data" "C:\path\save.cam"
+```
+
+`--teams` accepts any comma-separated combination of team IDs present in the
+campaign. Omit both `--teams` and `--side` to select the campaign's BLUFOR teams
+automatically.
 
 Enable all three repairs:
 

@@ -15,6 +15,7 @@ from bms_campaign_restorer_core import (
     CampaignRestoreError,
     RestoreOptions,
     infer_theater_folder,
+    inspect_campaign_teams,
     is_theater_data_folder,
     restore_campaign,
 )
@@ -33,8 +34,8 @@ class RestorerApp(tk.Tk):
         self.human_var = tk.BooleanVar(value=True)
         self.enemy_air_var = tk.BooleanVar(value=False)
         self.enemy_sam_var = tk.BooleanVar(value=False)
-        self.blufor_var = tk.BooleanVar(value=True)
-        self.redfor_var = tk.BooleanVar(value=False)
+        self.team_vars: dict[int, tk.BooleanVar] = {}
+        self.team_names: dict[int, str] = {}
         self.theater_var = tk.StringVar(value=self._default_kto_folder())
         self.path_var = tk.StringVar()
 
@@ -106,23 +107,17 @@ class RestorerApp(tk.Tk):
             variable=self.enemy_sam_var,
         ).pack(anchor="w", pady=(5, 0))
 
-        sides = ttk.LabelFrame(root, text="Reference / human-controlled sides", padding=10)
+        sides = ttk.LabelFrame(root, text="Campaign teams to restore / use as reference", padding=10)
         sides.pack(fill="x", pady=(10, 0))
-        ttk.Checkbutton(
-            sides,
-            text="BLUFOR (default)",
-            variable=self.blufor_var,
-        ).pack(side="left")
-        ttk.Checkbutton(
-            sides,
-            text="REDFOR",
-            variable=self.redfor_var,
-        ).pack(side="left", padx=(20, 0))
+        self.team_checks = ttk.Frame(sides)
+        self.team_checks.pack(fill="x")
+        ttk.Label(self.team_checks, text="Add a campaign file to load its teams.").pack(anchor="w")
         ttk.Label(
             sides,
             text=(
-                "Human restoration is limited to selected sides. Enemy options target "
-                "teams hostile to the selected sides."
+                "Each campaign team can be selected independently. Teams identified as "
+                "BLUFOR are checked by default; enemy options target teams hostile to "
+                "your exact selection."
             ),
             wraplength=690,
         ).pack(anchor="w", pady=(28, 0))
@@ -150,6 +145,32 @@ class RestorerApp(tk.Tk):
         inferred = infer_theater_folder(Path(resolved))
         if inferred is not None:
             self.theater_var.set(str(inferred))
+        if len(self.path_list.get(0, "end")) == 1:
+            self._refresh_team_choices(Path(resolved))
+
+    def _refresh_team_choices(self, path: Path) -> None:
+        try:
+            info = inspect_campaign_teams(path)
+        except CampaignRestoreError as exc:
+            self.status_var.set(f"Could not read campaign teams: {exc}")
+            return
+        for child in self.team_checks.winfo_children():
+            child.destroy()
+        self.team_vars.clear()
+        self.team_names.clear()
+        for column, row in enumerate(info["teams"]):
+            team_id = int(row["team_id"])
+            self.team_names[team_id] = str(row["name"])
+            variable = tk.BooleanVar(value=bool(row["default_selected"]))
+            self.team_vars[team_id] = variable
+            label = f"Team {team_id}: {row['name']} — {row['affiliation']}"
+            if row["default_selected"]:
+                label += " (default)"
+            ttk.Checkbutton(
+                self.team_checks,
+                text=label,
+                variable=variable,
+            ).grid(row=column // 2, column=column % 2, sticky="w", padx=(0, 18), pady=2)
 
     def _add_typed(self) -> None:
         raw = self.path_var.get().strip().strip('"')
@@ -173,29 +194,33 @@ class RestorerApp(tk.Tk):
     def _remove_selected(self) -> None:
         for index in reversed(self.path_list.curselection()):
             self.path_list.delete(index)
+        remaining = self.path_list.get(0, "end")
+        if remaining:
+            self._refresh_team_choices(Path(remaining[0]))
+        else:
+            for child in self.team_checks.winfo_children():
+                child.destroy()
+            self.team_vars.clear()
+            self.team_names.clear()
+            ttk.Label(self.team_checks, text="Add a campaign file to load its teams.").pack(anchor="w")
 
     def _run(self) -> None:
         paths = [Path(value) for value in self.path_list.get(0, "end")]
         if not paths:
             messagebox.showerror(APP_TITLE, "Add at least one .cam file.")
             return
-        human_sides = tuple(
-            side for side, selected in (
-                ("blufor", self.blufor_var.get()),
-                ("redfor", self.redfor_var.get()),
-            ) if selected
-        )
+        team_ids = tuple(team_id for team_id, selected in self.team_vars.items() if selected.get())
         options = RestoreOptions(
             human_squadrons=self.human_var.get(),
             enemy_squadron_stores=self.enemy_air_var.get(),
             enemy_sam_supply=self.enemy_sam_var.get(),
-            human_sides=human_sides,
+            team_ids=team_ids,
         )
         if not any((options.human_squadrons, options.enemy_squadron_stores, options.enemy_sam_supply)):
             messagebox.showerror(APP_TITLE, "Select at least one restoration option.")
             return
-        if not human_sides:
-            messagebox.showerror(APP_TITLE, "Select BLUFOR, REDFOR, or both.")
+        if not team_ids:
+            messagebox.showerror(APP_TITLE, "Select at least one campaign team.")
             return
 
         fallback = Path(self.theater_var.get().strip().strip('"')) if self.theater_var.get().strip() else None
@@ -230,7 +255,9 @@ class RestorerApp(tk.Tk):
                 f"Human squadrons targeted: {human}\n"
                 f"Enemy squadrons targeted: {enemy_air}\n"
                 f"Enemy SAM battalions targeted: {sams}\n\n"
-                f"Selected side(s): {', '.join(side.upper() for side in human_sides)}\n\n"
+                "Selected teams: "
+                + ", ".join(f"{team_id}: {self.team_names[team_id]}" for team_id in team_ids)
+                + "\n\n"
                 "Timestamped CAM backups and JSON audit reports were created beside each save.\n\n"
                 "BMS may show cached strength on the load list until the campaign is loaded and saved natively."
             ),
@@ -275,14 +302,18 @@ def _run_cli(arguments: list[str]) -> int:
         action="store_true",
         help="Set hostile Air Defense/SHORAD battalion supply to 100.",
     )
-    parser.add_argument(
+    selection_group = parser.add_mutually_exclusive_group()
+    selection_group.add_argument(
         "--side",
         choices=("blufor", "redfor", "both"),
-        default="blufor",
         help=(
-            "Reference/human side: human restoration is limited to this side and "
-            "enemy options target its opponents (default: blufor)."
+            "Coalition shortcut. Omit both --side and --teams to use BLUFOR."
         ),
+    )
+    selection_group.add_argument(
+        "--teams",
+        metavar="IDS",
+        help="Exact comma-separated campaign team IDs, for example --teams 1,2,4.",
     )
     parser.add_argument(
         "--json",
@@ -291,14 +322,18 @@ def _run_cli(arguments: list[str]) -> int:
     )
     parser.add_argument("campaigns", nargs="+", type=Path, help="One or more .cam files.")
     args = parser.parse_args(arguments)
-    human_sides = (
-        ("blufor", "redfor") if args.side == "both" else (args.side,)
-    )
+    if args.teams:
+        try:
+            team_ids = tuple(dict.fromkeys(int(value.strip()) for value in args.teams.split(",")))
+        except ValueError:
+            parser.error("--teams must be a comma-separated list of numeric team IDs")
+    else:
+        team_ids = None
     options = RestoreOptions(
         human_squadrons=args.human,
         enemy_squadron_stores=args.enemy_air,
         enemy_sam_supply=args.enemy_sam,
-        human_sides=human_sides,
+        team_ids=team_ids,
     )
     reports = []
     failures = 0
@@ -309,7 +344,25 @@ def _run_cli(arguments: list[str]) -> int:
                 raise CampaignRestoreError(
                     f"Could not infer the theater for {cam}; supply --theater."
                 )
-            report = restore_campaign(cam, theater, options, backup=True)
+            if args.side:
+                team_info = inspect_campaign_teams(cam)
+                side_ids = tuple(
+                    int(row["team_id"])
+                    for row in team_info["teams"]
+                    if (
+                        (args.side == "both" and row["affiliation"] in {"BLUFOR", "REDFOR"})
+                        or str(row["affiliation"]).lower() == args.side
+                    )
+                )
+                run_options = RestoreOptions(
+                    human_squadrons=args.human,
+                    enemy_squadron_stores=args.enemy_air,
+                    enemy_sam_supply=args.enemy_sam,
+                    team_ids=side_ids,
+                )
+            else:
+                run_options = options
+            report = restore_campaign(cam, theater, run_options, backup=True)
             reports.append(report)
             if not args.json:
                 counts = report["counts"]
@@ -317,7 +370,15 @@ def _run_cli(arguments: list[str]) -> int:
                 print(f"OK: {report['campaign']}")
                 print(f"  Backup: {report['backup']}")
                 print(f"  Audit:  {report['audit']}")
-                print(f"  Selected side(s): {', '.join(report['selected_sides'])}")
+                print(
+                    "  Selected teams: "
+                    + ", ".join(
+                        f"{team_id}: {name}"
+                        for team_id, name in zip(
+                            report["selected_team_ids"], report["selected_team_names"]
+                        )
+                    )
+                )
                 print(
                     "  Targeted/modified: "
                     f"human {counts['human_squadrons']}/{modified['human_squadrons']}, "
