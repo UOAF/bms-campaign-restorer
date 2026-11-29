@@ -4,7 +4,9 @@ A small Windows utility that replenishes selected Falcon BMS campaign resources
 without saving the campaign through Mission Commander and resetting the ground
 campaign posture to `Consolidating`.
 
-The current release targets **Falcon BMS 4.38 campaign versions 109 and 110**.
+The current release supports **Falcon BMS 4.38, including Update 2, for campaign
+container versions 109 and 110**. The restorer validates the CAM container
+version and continues to reject unrecognized formats instead of guessing.
 
 ## Why this exists
 
@@ -64,6 +66,9 @@ campaign save rather than inferred from aircraft types or hard-coded countries.
 5. Select the individual campaign teams to restore. The campaign's BLUFOR teams
    are checked by default; every team can be checked or unchecked independently.
 6. Select the restoration options and click **Apply selected restorations**.
+
+The campaign-team list stays in a fixed-height scroll area, so loading a CAM
+does not push the Apply button below the window.
 
 You can also drag one or more `.cam` files onto the EXE icon in Windows. This
 opens the GUI with those campaign files already listed.
@@ -167,3 +172,4 @@ python -m unittest discover -s tests -v
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
