@@ -109,9 +109,22 @@ class RestorerApp(tk.Tk):
 
         sides = ttk.LabelFrame(root, text="Campaign teams to restore / use as reference", padding=10)
         sides.pack(fill="x", pady=(10, 0))
-        self.team_checks = ttk.Frame(sides)
-        self.team_checks.pack(fill="x")
-        ttk.Label(self.team_checks, text="Add a campaign file to load its teams.").pack(anchor="w")
+        team_list = ttk.Frame(sides)
+        team_list.pack(fill="x")
+        self.team_canvas = tk.Canvas(team_list, height=88, highlightthickness=0)
+        team_scroll = ttk.Scrollbar(team_list, orient="vertical", command=self.team_canvas.yview)
+        self.team_checks = ttk.Frame(self.team_canvas)
+        self.team_window = self.team_canvas.create_window(
+            (0, 0), window=self.team_checks, anchor="nw"
+        )
+        self.team_canvas.configure(yscrollcommand=team_scroll.set)
+        self.team_canvas.pack(side="left", fill="x", expand=True)
+        team_scroll.pack(side="right", fill="y")
+        self.team_checks.bind("<Configure>", self._update_team_scroll_region)
+        self.team_canvas.bind("<Configure>", self._resize_team_window)
+        ttk.Label(self.team_checks, text="Add a campaign file to load its teams.").grid(
+            row=0, column=0, sticky="w"
+        )
         ttk.Label(
             sides,
             text=(
@@ -120,7 +133,7 @@ class RestorerApp(tk.Tk):
                 "your exact selection."
             ),
             wraplength=690,
-        ).pack(anchor="w", pady=(28, 0))
+        ).pack(anchor="w", pady=(8, 0))
 
         ttk.Label(
             root,
@@ -171,6 +184,13 @@ class RestorerApp(tk.Tk):
                 text=label,
                 variable=variable,
             ).grid(row=column // 2, column=column % 2, sticky="w", padx=(0, 18), pady=2)
+        self._update_team_scroll_region()
+
+    def _update_team_scroll_region(self, _event: object = None) -> None:
+        self.team_canvas.configure(scrollregion=self.team_canvas.bbox("all"))
+
+    def _resize_team_window(self, event: tk.Event) -> None:
+        self.team_canvas.itemconfigure(self.team_window, width=event.width)
 
     def _add_typed(self) -> None:
         raw = self.path_var.get().strip().strip('"')
@@ -202,7 +222,10 @@ class RestorerApp(tk.Tk):
                 child.destroy()
             self.team_vars.clear()
             self.team_names.clear()
-            ttk.Label(self.team_checks, text="Add a campaign file to load its teams.").pack(anchor="w")
+            ttk.Label(self.team_checks, text="Add a campaign file to load its teams.").grid(
+                row=0, column=0, sticky="w"
+            )
+            self._update_team_scroll_region()
 
     def _run(self) -> None:
         paths = [Path(value) for value in self.path_list.get(0, "end")]
@@ -412,3 +435,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
