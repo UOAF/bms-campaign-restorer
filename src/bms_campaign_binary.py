@@ -510,7 +510,7 @@ def parse_team_names(cmp_raw: bytes, version: int) -> tuple[str, ...]:
         raise BinaryFormatError("Embedded .cmp entry has an invalid compressed size.")
     decoded = lzss_expand(cmp_raw[8 : 8 + compressed_size - 4], uncompressed_size)
 
-    # BMS campaign versions 109/110 place the fixed eight TeamBasicInfo rows
+    # BMS 4.38 and 4.38 U2 campaign versions 109/110 place the fixed eight TeamBasicInfo rows
     # after 128 bytes of campaign and Tactical Engagement header fields. Each
     # row contains flag/color bytes, a 20-byte name, and a 200-byte motto.
     cursor = Cursor(decoded)
@@ -577,3 +577,4 @@ def opposing_teams(teams: tuple[TeamInfo, ...], selected_teams: set[int]) -> set
                 if index != 0 and stance in {4, 5}
             )
     return enemies
+
