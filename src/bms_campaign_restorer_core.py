@@ -141,8 +141,8 @@ def restore_campaign(
         version = container.version()
         if version not in {109, 110}:
             raise BinaryFormatError(
-                f"Campaign version {version} is not a supported BMS 4.38 save "
-                "(expected 109 or 110)."
+                f"Campaign container version {version} is not supported by the "
+                "BMS 4.38/4.38 U2 parser (expected 109 or 110)."
             )
         catalog = TheaterCatalog(theater_folder)
         uni_entry = container.one(".uni")
@@ -337,3 +337,4 @@ def restore_campaign(
     audit.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     summary["audit"] = str(audit)
     return summary
+
