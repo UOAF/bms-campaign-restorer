@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.2
+
+- Keep the campaign-team selector in a fixed-height scroll area so loading a CAM
+  does not push the Apply button out of view.
+- Document support for Falcon BMS 4.38 Update 2 campaign containers reporting
+  version 109 or 110; continue rejecting unknown container versions.
+
 ## v0.2.1
 
 - Replace the GUI's fixed BLUFOR/REDFOR choices with one checkbox per campaign
@@ -20,3 +27,4 @@
 ## v0.1.0
 
 - Initial public release.
+
